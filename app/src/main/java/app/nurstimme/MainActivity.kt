@@ -51,9 +51,29 @@ class MainActivity : Activity() {
                 return true
             }
         }
-        web.loadUrl("http://127.0.0.1:${WebServer.PORT}/")
+        val crash = File(filesDir, "crash.txt")
+        if (crash.exists()) {
+            val text = crash.readText(); crash.delete()
+            showError("Die App ist beim letzten Mal abgestürzt. Bitte mach einen Screenshot davon und schick ihn an Claude.\n\n$text")
+        }
+        if (WebServer.port == 0) WebServer.start()
+        if (WebServer.port == 0) showError(WebServer.error ?: "Server konnte nicht starten.")
+        else web.loadUrl("http://127.0.0.1:${WebServer.port}/")
         askPermissions()
         handleShare(intent)
+    }
+
+    private fun showError(text: String) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Nur Stimme – Fehler")
+            .setMessage(text.take(3000))
+            .setPositiveButton("Kopieren") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Fehler", text))
+                Toast.makeText(this, "Kopiert", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("OK", null)
+            .show()
     }
 
     private fun askPermissions() {
