@@ -45,6 +45,11 @@ object Player {
                 override fun onSkipToPrevious() = prev()
                 override fun onSeekTo(pos: Long) = seek(pos)
                 override fun onStop() = stop()
+                override fun onCustomAction(action: String, extras: android.os.Bundle?) = when (action) {
+                    "rew10" -> skip(-10_000); "ff10" -> skip(10_000); else -> Unit
+                }
+                override fun onRewind() = skip(-10_000)
+                override fun onFastForward() = skip(10_000)
             })
             isActive = true
         }
@@ -84,7 +89,8 @@ object Player {
     fun toggle() { val m = mp ?: return; if (m.isPlaying) pause() else resume() }
     fun next() { if (index < queue.size - 1) { index++; load(true) } }
     fun prev() { val m = mp ?: return; if (m.currentPosition > 3000 || index == 0) seek(0) else { index--; load(true) } }
-    fun seek(ms: Long) { mp?.seekTo(ms.toInt()); update() }
+    fun seek(ms: Long) { val m = mp ?: return; m.seekTo(ms.coerceIn(0, maxOf(0, m.duration - 500).toLong()).toInt()); update() }
+    fun skip(deltaMs: Long) { val m = mp ?: return; seek(m.currentPosition + deltaMs) }
     fun stop() {
         mp?.release(); mp = null; queue = emptyList(); update()
         Core.ctx.stopService(Intent(Core.ctx, PlayerService::class.java))
@@ -103,7 +109,9 @@ object Player {
         session?.setPlaybackState(PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
                 PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO or
-                PlaybackState.ACTION_STOP)
+                PlaybackState.ACTION_STOP or PlaybackState.ACTION_REWIND or PlaybackState.ACTION_FAST_FORWARD)
+            .addCustomAction(PlaybackState.CustomAction.Builder("rew10", "10 s zurück", R.drawable.ic_rew10).build())
+            .addCustomAction(PlaybackState.CustomAction.Builder("ff10", "10 s vor", R.drawable.ic_ff10).build())
             .setState(st, (mp?.currentPosition ?: 0).toLong(), 1f).build())
         if (mp != null) {
             val i = Intent(Core.ctx, PlayerService::class.java)
@@ -129,6 +137,7 @@ class PlayerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             "toggle" -> Player.toggle(); "next" -> Player.next(); "prev" -> Player.prev(); "stop" -> Player.stop()
+            "rew10" -> Player.skip(-10_000); "ff10" -> Player.skip(10_000)
         }
         refresh()
         return START_NOT_STICKY
@@ -152,11 +161,13 @@ class PlayerService : Service() {
             .setOngoing(Player.playing)
             .setDeleteIntent(PendingIntent.getService(this, 9, Intent(this, PlayerService::class.java).setAction("stop"),
                 PendingIntent.FLAG_IMMUTABLE))
+            .addAction(action(R.drawable.ic_rew10, "10 s zurück", "rew10"))
             .addAction(action(android.R.drawable.ic_media_previous, "Zurück", "prev"))
             .addAction(if (Player.playing) action(android.R.drawable.ic_media_pause, "Pause", "toggle")
                        else action(android.R.drawable.ic_media_play, "Abspielen", "toggle"))
             .addAction(action(android.R.drawable.ic_media_next, "Weiter", "next"))
-            .setStyle(Notification.MediaStyle().setMediaSession(Player.session?.sessionToken).setShowActionsInCompactView(0, 1, 2))
+            .addAction(action(R.drawable.ic_ff10, "10 s vor", "ff10"))
+            .setStyle(Notification.MediaStyle().setMediaSession(Player.session?.sessionToken).setShowActionsInCompactView(0, 2, 4))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
