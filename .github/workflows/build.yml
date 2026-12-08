@@ -39,18 +39,21 @@ jobs:
         run: |
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk "out/PureVoice-1.0.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/*.apk "out/PureVoice.apk"
           ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
           name: PureVoice-APK
-          path: out/*.apk
+          path: out/PureVoice-1.0.*.apk
 
       - name: Release veröffentlichen
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: PureVoice 1.0.${{ github.run_number }}
-          body: "APK herunterladen und am Handy öffnen, um zu installieren."
+          body: |
+            **PureVoice.apk** herunterladen und am Handy öffnen, um zu installieren.
+            Fester Link zur jeweils neuesten Version: https://github.com/${{ github.repository }}/releases/latest/download/PureVoice.apk
           files: out/*.apk
           make_latest: true

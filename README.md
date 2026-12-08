@@ -5,7 +5,10 @@ entfernt automatisch **Intro und lange Pausen**, speichert in der App-Bibliothek
 Mit Playlists, Schneiden und Abspielen im Hintergrund.
 
 ## Installieren
-Unter **Releases** (rechts) die neueste `PureVoice-….apk` herunterladen und am Handy öffnen.
+**Download (immer die neueste Version):**
+https://github.com/adisorfa-tech/nur-stimme./releases/latest/download/PureVoice.apk
+
+Am Handy öffnen und installieren.
 Android fragt einmal, ob Installationen aus dieser Quelle erlaubt sind → erlauben.
 
 Die APK wird bei jeder Änderung automatisch von GitHub gebaut (siehe *Actions*).
