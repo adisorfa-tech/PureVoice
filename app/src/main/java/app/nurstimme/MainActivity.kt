@@ -22,6 +22,7 @@ import java.io.File
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var root: android.widget.FrameLayout
     private var fileCb: ValueCallback<Array<Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -31,7 +32,20 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.parseColor("#0B1411")
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#0F1A17"))
-        setContentView(web)
+        // Inhalt nicht unter Uhr/Akku-Leiste und Navigationsleiste zeichnen
+        root = android.widget.FrameLayout(this)
+        root.setBackgroundColor(Color.parseColor("#0F1A17"))
+        root.addView(web, android.widget.FrameLayout.LayoutParams(-1, -1))
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false) // überall gleich: randlos, Abstände setzen wir selbst
+            root.setOnApplyWindowInsetsListener { v, insets ->
+                val b = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                val ime = insets.getInsets(android.view.WindowInsets.Type.ime())
+                v.setPadding(0, b.top, 0, maxOf(b.bottom, ime.bottom))
+                android.view.WindowInsets.CONSUMED
+            }
+        }
+        setContentView(root)
         web.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
         }
@@ -176,7 +190,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setBars(bg: String, nav: String, light: Boolean) = runOnUiThread {
             try {
                 window.statusBarColor = Color.parseColor(bg); window.navigationBarColor = Color.parseColor(nav)
-                web.setBackgroundColor(Color.parseColor(bg))
+                web.setBackgroundColor(Color.parseColor(bg)); root.setBackgroundColor(Color.parseColor(bg))
                 @Suppress("DEPRECATION")
                 window.decorView.systemUiVisibility = if (light)
                     android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0

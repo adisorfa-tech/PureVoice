@@ -47,6 +47,7 @@ button:disabled{opacity:.45}
 #player .icon{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #player .icon svg{pointer-events:none}
 .playing .title{color:var(--acc)}
+.swatch{width:26px;height:26px;border-radius:50%;background:conic-gradient(#3ccf9a 0 72deg,#4fb3ff 0 144deg,#b18cff 0 216deg,#ff7ca8 0 288deg,#f2c14e 0);box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--line)}
 .chk{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;flex:none;font-weight:700}
 .track.sel{background:rgba(60,207,154,.08)}
 .track.sel .chk{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
@@ -73,7 +74,7 @@ h2{font-size:17px;margin:16px 4px 4px}
 </style>
 </head>
 <body>
-<header><img src="/icon.svg" alt=""><h1>PureVoice</h1><span class="grow"></span><span id="conn" class="mut"></span><button class="icon" id="themeBtn" title="Farben" style="background:transparent;font-size:20px">🎨</button></header>
+<header><img src="/icon.svg" alt=""><h1>PureVoice</h1><span class="grow"></span><span id="conn" class="mut"></span><button class="icon" id="themeBtn" title="Farben" style="background:transparent"><span class="swatch"></span></button></header>
 <main>
 <!-- NEU -->
 <section id="tab-neu">
@@ -129,13 +130,12 @@ h2{font-size:17px;margin:16px 4px 4px}
   <div class="row" style="margin-bottom:4px"><div class="title grow" id="pTitle"></div><div class="mut" id="pTime" style="font-size:12px;white-space:nowrap"></div></div>
   <input type="range" id="seek" min="0" max="1000" value="0">
   <div class="row" style="justify-content:space-between;margin-top:4px">
-    <button class="icon" id="pBack" title="10 s zurück"><svg viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6 8.5 6V6l-8.5 6z"/></svg></button>
+    <button class="icon" id="pBack" title="5 s zurück"><svg viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6 8.5 6V6l-8.5 6z"/></svg></button>
     <button class="icon" id="pPrev" title="Vorheriges Lied"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
     <button class="icon pri" id="pPlay" style="width:48px;height:48px"><svg viewBox="0 0 24 24" id="pIco"><path d="M8 5v14l11-7z"/></svg></button>
     <button class="icon" id="pNext" title="Nächstes Lied"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
-    <button class="icon" id="pFwd" title="10 s vor"><svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg></button>
+    <button class="icon" id="pFwd" title="5 s vor"><svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg></button>
   </div>
-  <div class="mut" style="font-size:11px;text-align:center;margin-top:2px">⏪ ⏩ tippen = 10 s · gedrückt halten = schnell spulen</div>
 </div>
 <audio id="audio" preload="metadata"></audio>
 
@@ -288,7 +288,7 @@ function holdBtn(btn,dir,tap){let timer=null,iv=null,held=false,n=0;
   btn.addEventListener('pointerleave',stop);btn.addEventListener('pointercancel',stop);
   btn.addEventListener('contextmenu',e=>e.preventDefault())}
 holdBtn($('#pNext'),1,doNext);holdBtn($('#pPrev'),-1,doPrev);
-holdBtn($('#pFwd'),1,()=>{const[p]=posNow();seekTo(p+10)});holdBtn($('#pBack'),-1,()=>{const[p]=posNow();seekTo(p-10)});
+holdBtn($('#pFwd'),1,()=>{const[p]=posNow();seekTo(p+5)});holdBtn($('#pBack'),-1,()=>{const[p]=posNow();seekTo(p-5)});
 function ctxIds(ctx){if(ctx==='pl'){const p=S.playlists.find(x=>x.id===openPl);return p?p.tracks.filter(id=>S.tracks.find(t=>t.id===id)):[]}
   const q=$('#search').value.toLowerCase();return S.tracks.filter(t=>t.title.toLowerCase().includes(q)).map(t=>t.id)}
 document.addEventListener('click',e=>{const sx=e.target.closest('[data-sel]');if(sx){const id=sx.dataset.sel;sel.has(id)?sel.delete(id):sel.add(id);renderTracks();return}
