@@ -76,6 +76,38 @@ class MainActivity : Activity() {
             .show()
     }
 
+    /** Handy-Ordner Musik/Acapella in der Dateien-App öffnen. */
+    private fun openMusicFolder() {
+        val uri = android.provider.DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents", "primary:Music/Acapella")
+        val tries = listOf(
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, android.provider.DocumentsContract.Document.MIME_TYPE_DIR),
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.document/root"),
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, uri)
+        )
+        for (i in tries) {
+            try {
+                startActivity(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); return
+            } catch (_: Throwable) { }
+        }
+        Toast.makeText(this, "Öffne die Dateien-App → Musik → Acapella", Toast.LENGTH_LONG).show()
+    }
+
+    /** Acapella teilen (WhatsApp, E-Mail …). */
+    private fun shareTrack(id: String) {
+        val t = Core.find("tracks", id) ?: return
+        val e = t.optString("export")
+        val uri: Uri = when {
+            e.startsWith("content://") -> Uri.parse(e)
+            else -> {
+                Toast.makeText(this, "Datei ist im Ordner Musik/Acapella", Toast.LENGTH_LONG).show(); return
+            }
+        }
+        val i = Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_TITLE, t.optString("title")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(i, "Acapella teilen"))
+    }
+
     private fun askPermissions() {
         val need = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -127,6 +159,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun prev() = runOnUiThread { Player.prev() }
         @JavascriptInterface fun seek(sec: Double) = runOnUiThread { Player.seek((sec * 1000).toLong()) }
         @JavascriptInterface fun state(): String = Player.state()
+        @JavascriptInterface fun openFolder() = runOnUiThread { openMusicFolder() }
+        @JavascriptInterface fun share(trackId: String) = runOnUiThread { shareTrack(trackId) }
         @JavascriptInterface fun version(): String = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
         } catch (_: Exception) { "" }

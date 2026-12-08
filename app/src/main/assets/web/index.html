@@ -98,6 +98,7 @@ h2{font-size:17px;margin:16px 4px 4px}
   <div class="row" style="margin:6px 0"><input type="text" id="search" placeholder="Suchen…"><button class="ghost" id="playAll">Alle abspielen</button></div>
   <div class="card" id="tracks"></div>
   <p class="mut" id="musicDir" style="margin:4px"></p>
+  <button class="ghost hidden" id="openDir" style="width:100%;margin-top:6px">📁 Ordner am Handy öffnen</button>
 </section>
 <!-- PLAYLISTS -->
 <section id="tab-pl" class="hidden">
@@ -267,6 +268,7 @@ function trackMenu(id,ctx){const t=S.tracks.find(x=>x.id===id);if(!t)return;
     <button data-a="trim">✂ Schneiden</button><button data-a="addpl">＋ Zu Playlist hinzufügen</button>
     ${ctx==='pl'?'<button data-a="up">↑ Nach oben</button><button data-a="down">↓ Nach unten</button><button data-a="rmpl">Aus Playlist entfernen</button>':''}
     <button data-a="rename">✎ Umbenennen</button>
+    ${NATIVE?'<button data-a="share">📤 Teilen (WhatsApp, E-Mail …)</button>':''}
     ${t.source?`<button data-a="src">↗ Original-Link öffnen</button>`:''}
     <button data-a="del" class="danger">🗑 Löschen</button><button data-a="x" class="ghost">Schließen</button></div>`);
   $('#sheetIn').onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
@@ -274,6 +276,7 @@ function trackMenu(id,ctx){const t=S.tracks.find(x=>x.id===id);if(!t)return;
     if(a==='x')closeSheet();
     if(a==='trim'){closeSheet();openTrim(t)}
     if(a==='src')window.open(t.source);
+    if(a==='share'){closeSheet();Android.share(id);return}
     if(a==='rename'){const n=prompt('Neuer Name',t.title);if(n){await api(`/api/tracks/${id}/rename`,{title:n});closeSheet()}}
     if(a==='del'){if(confirm('Aus der App löschen?')){const dev=confirm('Auch die Datei im Handy-Musikordner löschen?');await api(`/api/tracks/${id}/delete`,{device:dev});closeSheet()}}
     if(a==='addpl'){sheet(`<h3>Zu Playlist</h3><div class="menu">${S.playlists.map(p=>`<button data-p="${p.id}">${esc(p.name)}</button>`).join('')}<button data-p="new" class="pri">＋ Neue Playlist</button></div>`);
@@ -320,6 +323,7 @@ async function doTrim(copy){if(!W)return;$('#trimSave').disabled=$('#trimCopy').
   await api(`/api/tracks/${T.id}/trim`,{start:ts,end:te,copy});$('#trimSave').disabled=$('#trimCopy').disabled=false;closeTrim();toast('Gespeichert – auch im Handy-Musikordner');refresh()}
 $('#trimSave').onclick=()=>doTrim(false);$('#trimCopy').onclick=()=>doTrim(true);
 addEventListener('resize',()=>W&&draw());
+if(NATIVE){$('#openDir').classList.remove('hidden');$('#openDir').onclick=()=>Android.openFolder()}
 window.goBack=()=>{if($('#trimSheet').classList.contains('open')){closeTrim();return true}
   if($('#sheet').classList.contains('open')){closeSheet();return true}
   if(openPl){openPl=null;renderPls();return true}
