@@ -1,0 +1,114 @@
+package app.nurstimme
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private var fileCb: ValueCallback<Array<Uri>>? = null
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.parseColor("#0F1A17")
+        window.navigationBarColor = Color.parseColor("#0B1411")
+        web = WebView(this)
+        web.setBackgroundColor(Color.parseColor("#0F1A17"))
+        setContentView(web)
+        web.settings.apply {
+            javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
+        }
+        web.addJavascriptInterface(Bridge(), "Android")
+        web.webViewClient = object : WebViewClient() {
+            override fun onReceivedError(v: WebView, req: android.webkit.WebResourceRequest, err: android.webkit.WebResourceError) {
+                if (req.isForMainFrame) v.postDelayed({ v.reload() }, 700)
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null); fileCb = cb
+                val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                startActivityForResult(Intent.createChooser(i, "Datei wählen"), 7)
+                return true
+            }
+        }
+        web.loadUrl("http://127.0.0.1:${WebServer.PORT}/")
+        askPermissions()
+        handleShare(intent)
+    }
+
+    private fun askPermissions() {
+        val need = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            need += Manifest.permission.POST_NOTIFICATIONS
+        if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
+            need += Manifest.permission.WRITE_EXTERNAL_STORAGE
+        if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 1)
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleShare(intent) }
+
+    /** Link aus der YouTube-App über „Teilen“ empfangen. */
+    private fun handleShare(i: Intent?) {
+        if (i?.action != Intent.ACTION_SEND) return
+        val text = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        val n = Core.addLinks(text, JSONObject())
+        Toast.makeText(this, if (n > 0) "$n Link(s) in der Warteschlange" else "Kein Link gefunden", Toast.LENGTH_SHORT).show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 7) return
+        val uris = mutableListOf<Uri>()
+        if (resultCode == RESULT_OK && data != null) {
+            data.clipData?.let { c -> for (k in 0 until c.itemCount) uris += c.getItemAt(k).uri }
+            if (uris.isEmpty()) data.data?.let { uris += it }
+        }
+        fileCb?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray()); fileCb = null
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        web.evaluateJavascript("window.goBack&&window.goBack()") { r -> if (r != "true") moveTaskToBack(true) }
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun paste(): String {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
+        }
+        @JavascriptInterface fun play(idsJson: String, start: Int) {
+            val a = JSONArray(idsJson); val ids = (0 until a.length()).map { a.getString(it) }
+            runOnUiThread { Player.play(ids, start) }
+        }
+        @JavascriptInterface fun toggle() = runOnUiThread { Player.toggle() }
+        @JavascriptInterface fun pause() = runOnUiThread { Player.pause() }
+        @JavascriptInterface fun next() = runOnUiThread { Player.next() }
+        @JavascriptInterface fun prev() = runOnUiThread { Player.prev() }
+        @JavascriptInterface fun seek(sec: Double) = runOnUiThread { Player.seek((sec * 1000).toLong()) }
+        @JavascriptInterface fun state(): String = Player.state()
+        @JavascriptInterface fun version(): String = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (_: Exception) { "" }
+    }
+}

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1a17">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<title>Nur Stimme</title>
+<style>
+:root{--bg:#0f1a17;--card:#17241f;--card2:#1f302a;--line:#2a3f37;--text:#e8f1ed;--mut:#8fa69c;--acc:#3ccf9a;--accd:#1f7a5a;--err:#ff7a6b;--warn:#f2c14e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;display:flex;align-items:center;gap:10px}
+header img{width:30px;height:30px}
+header h1{font-size:20px;margin:0;font-weight:650}
+main{padding:0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+textarea{width:100%;min-height:120px;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:15px;resize:vertical}
+input[type=text]{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+button{font:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--card2);color:var(--text);cursor:pointer}
+button.pri{background:var(--acc);color:#06281c;font-weight:650}
+button.ghost{background:transparent;border:1px solid var(--line)}
+button.small{padding:7px 10px;font-size:14px;border-radius:10px}
+button:disabled{opacity:.45}
+.row{display:flex;gap:8px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:14px}
+.opts{display:flex;flex-wrap:wrap;gap:12px 18px;margin:10px 0 12px;align-items:center}
+.seg{display:inline-flex;background:var(--card2);border-radius:10px;padding:3px}
+.seg button{padding:6px 10px;font-size:14px;background:transparent;border-radius:8px}
+.seg button.on{background:var(--accd);color:#fff}
+.switch{display:flex;align-items:center;gap:8px;font-size:15px}
+.switch input{width:20px;height:20px;accent-color:var(--acc)}
+.job,.track{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.job:first-child,.track:first-child{border-top:0}
+.title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:560}
+.bar{height:6px;background:var(--card2);border-radius:4px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.badge{font-size:12px;padding:2px 8px;border-radius:20px;background:var(--card2);color:var(--mut);white-space:nowrap}
+.badge.ok{color:var(--acc)} .badge.err{color:var(--err)} .badge.run{color:var(--warn)}
+.icon{width:40px;height:40px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.icon svg{width:20px;height:20px;fill:currentColor}
+.playing .title{color:var(--acc)}
+nav{position:fixed;bottom:0;left:0;right:0;background:#0b1411;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;background:transparent;border-radius:0;padding:10px 0 12px;color:var(--mut);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button svg{width:22px;height:22px;fill:currentColor}
+nav button.on{color:var(--acc)}
+#player{position:fixed;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:8px 10px;z-index:6;display:none}
+#player .title{font-size:14px}
+#seek{width:100%;accent-color:var(--acc);margin:2px 0 0}
+.empty{color:var(--mut);text-align:center;padding:24px 8px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;align-items:flex-end}
+.sheet.open{display:flex}
+.sheet .in{background:var(--card);width:100%;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.sheet h3{margin:4px 0 12px;font-size:18px}
+.menu button{display:block;width:100%;text-align:left;margin:6px 0;background:var(--card2)}
+.menu button.danger{color:var(--err)}
+#wave{width:100%;height:150px;display:block;background:var(--card2);border-radius:12px;touch-action:none}
+.times{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;margin:8px 0}
+.nudge{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 12px}
+.hidden{display:none!important}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:16px;background:var(--accd);color:#fff;padding:10px 16px;border-radius:12px;z-index:40;font-size:15px;max-width:90vw}
+h2{font-size:17px;margin:16px 4px 4px}
+</style>
+</head>
+<body>
+<header><img src="/icon.svg" alt=""><h1>Nur Stimme</h1><span class="grow"></span><span id="conn" class="mut"></span></header>
+<main>
+<!-- NEU -->
+<section id="tab-neu">
+  <div class="card">
+    <div class="row"><b class="grow">Links einfügen</b><button class="small ghost" id="paste">Einfügen</button></div>
+    <p class="mut" style="margin:6px 0 10px">Einen oder mehrere YouTube-Links (auch Playlists), einer pro Zeile. Die Lieder werden nacheinander verarbeitet.</p>
+    <textarea id="links" placeholder="https://youtu.be/...&#10;https://www.youtube.com/watch?v=..."></textarea>
+    <div class="opts">
+      <label class="switch"><input type="checkbox" id="optPause" checked> Pausen & Intro automatisch entfernen</label>
+      <div class="row"><span class="mut">KI</span>
+        <div class="seg" id="optQual"><button data-v="schnell" class="on">Schnell</button><button data-v="beste">Beste Qualität</button></div></div>
+      <div class="row"><span class="mut">Musikreste-Filter</span>
+        <div class="seg" id="optSens"><button data-v="niedrig">sanft</button><button data-v="mittel" class="on">normal</button><button data-v="hoch">stark</button></div></div>
+    </div>
+    <div class="row">
+      <button class="pri grow" id="go">In Acapella umwandeln</button>
+      <button class="ghost" id="fileBtn" title="Datei vom Handy">Datei…</button>
+      <input type="file" id="file" accept="audio/*,video/*" multiple class="hidden">
+    </div>
+  </div>
+  <div class="row" style="margin:14px 4px 0"><h2 class="grow" style="margin:0">Warteschlange</h2><button class="small ghost" id="clearJobs">Erledigte entfernen</button></div>
+  <div class="card" id="jobs"></div>
+</section>
+<!-- BIBLIOTHEK -->
+<section id="tab-lib" class="hidden">
+  <div class="row" style="margin:6px 0"><input type="text" id="search" placeholder="Suchen…"><button class="ghost" id="playAll">Alle abspielen</button></div>
+  <div class="card" id="tracks"></div>
+  <p class="mut" id="musicDir" style="margin:4px"></p>
+</section>
+<!-- PLAYLISTS -->
+<section id="tab-pl" class="hidden">
+  <div class="row" style="margin:6px 0" id="newPlRow"><button class="pri grow" id="newPl">+ Neue Playlist</button></div>
+  <div id="pls"></div>
+  <div id="plView" class="hidden">
+    <div class="row" style="margin:10px 0"><button class="ghost small" id="plBack">‹ Zurück</button><h2 class="grow" id="plName" style="margin:0"></h2><button class="small ghost" id="plMenu">⋯</button></div>
+    <button class="pri" id="plPlay" style="width:100%">▶ Playlist abspielen</button>
+    <div class="card" id="plTracks"></div>
+  </div>
+</section>
+</main>
+
+<div id="player">
+  <div class="row">
+    <button class="icon" id="pPrev"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+    <button class="icon pri" id="pPlay"><svg viewBox="0 0 24 24" id="pIco"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="icon" id="pNext"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+    <div class="grow"><div class="title" id="pTitle"></div><div class="mut" id="pTime" style="font-size:12px"></div></div>
+  </div>
+  <input type="range" id="seek" min="0" max="1000" value="0">
+</div>
+<audio id="audio" preload="metadata"></audio>
+
+<nav>
+  <button data-tab="neu" class="on"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>Neu</button>
+  <button data-tab="lib"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>Bibliothek</button>
+  <button data-tab="pl"><svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 4h12v2H3zm0 4h8v2H3zm14-4v6.18A3 3 0 1 0 19 19v-7h3v-2h-5z"/></svg>Playlists</button>
+</nav>
+
+<!-- Sheets -->
+<div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+<div class="sheet" id="trimSheet"><div class="in">
+  <h3 id="trimTitle">Schneiden</h3>
+  <p class="mut" style="margin:-6px 0 10px">Ziehe die grünen Griffe auf Anfang und Ende.</p>
+  <canvas id="wave"></canvas>
+  <div class="times"><span>Start <b id="tStart">0:00.0</b></span><span id="tLen" class="mut"></span><span>Ende <b id="tEnd">0:00.0</b></span></div>
+  <div class="nudge">
+    <button class="small" data-n="s,-0.5">Start −½s</button><button class="small" data-n="s,0.5">Start +½s</button>
+    <button class="small" data-n="e,-0.5">Ende −½s</button><button class="small" data-n="e,0.5">Ende +½s</button>
+  </div>
+  <div class="row wrap">
+    <button class="ghost grow" id="trimPrev">▶ Anhören</button>
+    <button class="ghost" id="trimCancel">Abbrechen</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="pri grow" id="trimSave">Speichern</button>
+    <button class="grow" id="trimCopy">Als Kopie speichern</button>
+  </div>
+</div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const api=async(p,b)=>{const r=await fetch(p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')};
+const fmtS=s=>{s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+let S={jobs:[],tracks:[],playlists:[],settings:{}};let sens='mittel';let openPl=null;
+
+// Tabs
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  ['neu','lib','pl'].forEach(t=>$('#tab-'+t).classList.toggle('hidden',t!==b.dataset.tab));
+});
+// Options
+$('#optSens').onclick=e=>{const v=e.target.dataset.v;if(!v)return;sens=v;[...$('#optSens').children].forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
+let qual='schnell';
+$('#optQual').onclick=e=>{const v=e.target.dataset.v;if(!v)return;qual=v;[...$('#optQual').children].forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
+const opts=()=>({remove_pauses:$('#optPause').checked,sensitivity:sens,quality:qual});
+$('#paste').onclick=async()=>{try{const t=window.Android&&Android.paste?Android.paste():await navigator.clipboard.readText();$('#links').value+=($('#links').value&&!$('#links').value.endsWith('\n')?'\n':'')+t+'\n'}catch(e){toast('Bitte lange ins Feld tippen → Einfügen')}};
+$('#go').onclick=async()=>{const t=$('#links').value;if(!/https?:\/\//.test(t))return toast('Kein Link gefunden');
+  const r=await api('/api/jobs',{links:t,opts:opts()});$('#links').value='';toast(r.added+' Link(s) in der Warteschlange');refresh()};
+$('#fileBtn').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{for(const f of e.target.files){toast('Lade '+f.name+' …');
+  await fetch('/api/upload',{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name),'X-Opts':encodeURIComponent(JSON.stringify(opts()))},body:f})}
+  e.target.value='';refresh()};
+$('#clearJobs').onclick=async()=>{await api('/api/jobs/clear',{});refresh()};
+
+// Render
+function renderJobs(){
+  const el=$('#jobs');const js=[...S.jobs].reverse();
+  if(!js.length){el.innerHTML='<div class="empty">Noch keine Aufträge. Füge oben Links ein.</div>';return}
+  el.innerHTML=js.map(j=>{const cls=j.status==='fertig'?'ok':j.status==='fehler'?'err':j.status==='läuft'?'run':'';
+    const btn=j.status==='läuft'||j.status==='wartet'?`<button class="small ghost" data-jc="${j.id}">Stopp</button>`:
+      (j.status==='fehler'||j.status==='abgebrochen')?`<button class="small ghost" data-jr="${j.id}">Nochmal</button><button class="small ghost" data-jx="${j.id}">✕</button>`:`<button class="small ghost" data-jx="${j.id}">✕</button>`;
+    return `<div class="job"><div class="grow"><div class="title">${esc(j.title)}</div>
+      <div class="row" style="margin-top:3px"><span class="badge ${cls}">${esc(j.status)}</span><span class="mut">${esc(j.status==='läuft'?j.step+' · '+j.progress+'%':(j.status==='wartet'&&j.dl==='fertig')?'heruntergeladen ✓':(j.status==='wartet'&&j.dl==='läuft')?'lädt herunter…':'')}</span></div>
+      ${j.status==='fehler'?`<div class="mut" style="color:var(--err);font-size:13px;margin-top:4px">${esc(j.error)}</div>`:''}
+      ${j.status==='läuft'?`<div class="bar"><i style="width:${j.progress}%"></i></div>`:''}</div><div style="display:flex;flex-direction:column;gap:6px">${btn}</div></div>`}).join('');
+}
+function trackRow(t,ctx){const pl=cur&&cur.id===t.id?' playing':'';
+  return `<div class="track${pl}"><button class="icon" data-play="${t.id}" data-ctx="${ctx}"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+  <div class="grow" data-play="${t.id}" data-ctx="${ctx}"><div class="title">${esc(t.title)}</div><div class="mut">${fmtS(t.duration)}${t.removed_sec?' · '+t.removed_sec+' s Pausen entfernt':''}</div></div>
+  <button class="icon" data-tm="${t.id}" data-ctx="${ctx}">⋯</button></div>`}
+function renderTracks(){const q=$('#search').value.toLowerCase();const ts=S.tracks.filter(t=>t.title.toLowerCase().includes(q));
+  $('#tracks').innerHTML=ts.length?ts.map(t=>trackRow(t,'lib')).join(''):'<div class="empty">Noch keine Acapellas.</div>';
+  $('#musicDir').textContent=S.music_dir?'Gespeichert auch im Handy-Ordner: '+S.music_dir.replace(/^.*?(\/Music\/)/,'Musik/').replace(/^\//,''):''}
+function renderPls(){
+  if(openPl&&!S.playlists.find(p=>p.id===openPl))openPl=null;
+  $('#pls').classList.toggle('hidden',!!openPl);$('#newPlRow').classList.toggle('hidden',!!openPl);$('#plView').classList.toggle('hidden',!openPl);
+  $('#pls').innerHTML=S.playlists.length?S.playlists.map(p=>`<div class="card row" data-open="${p.id}"><div class="grow"><div class="title">${esc(p.name)}</div><div class="mut">${p.tracks.length} Titel</div></div><span class="mut">›</span></div>`).join(''):'<div class="empty">Noch keine Playlists.</div>';
+  if(openPl){const p=S.playlists.find(x=>x.id===openPl);$('#plName').textContent=p.name;
+    const ts=p.tracks.map(id=>S.tracks.find(t=>t.id===id)).filter(Boolean);
+    $('#plTracks').innerHTML=ts.length?ts.map(t=>trackRow(t,'pl')).join(''):'<div class="empty">Leer – füge Titel aus der Bibliothek hinzu (⋯ → Zu Playlist).</div>'}
+}
+let lastSig='';
+async function refresh(){try{S=await api('/api/state');$('#conn').textContent='';
+  const sig=JSON.stringify([S.jobs,S.tracks,S.playlists]);if(sig!==lastSig){lastSig=sig;renderJobs();renderTracks();renderPls()}}
+  catch(e){$('#conn').textContent='⚠ Server aus'}}
+$('#search').oninput=renderTracks;
+setInterval(refresh,1500);refresh();
+
+// Job buttons
+$('#jobs').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  const [k,id]=b.dataset.jc?['cancel',b.dataset.jc]:b.dataset.jr?['retry',b.dataset.jr]:['remove',b.dataset.jx];
+  await api(`/api/jobs/${id}/${k}`,{});refresh()};
+
+// Player
+const A=$('#audio');let queue=[],qi=0,cur=null;
+const NATIVE=!!(window.Android&&Android.play);
+function playList(ids,start=0){if(NATIVE){Android.play(JSON.stringify(ids),start);$('#player').style.display='block';return}queue=ids;qi=start;load()}
+const ICO_PLAY='<path d="M8 5v14l11-7z"/>',ICO_PAUSE='<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+if(NATIVE)setInterval(()=>{let s;try{s=JSON.parse(Android.state())}catch(e){return}
+  if(!s.id){$('#player').style.display='none';if(cur){cur=null;lastSig=''}return}
+  $('#player').style.display='block';$('#pTitle').textContent=s.title;
+  $('#pTime').textContent=fmtS(s.pos)+' / '+fmtS(s.dur);if(!seeking&&s.dur)$('#seek').value=s.pos/s.dur*1000;
+  $('#pIco').innerHTML=s.playing?ICO_PAUSE:ICO_PLAY;
+  if(!cur||cur.id!==s.id){cur=S.tracks.find(t=>t.id===s.id)||{id:s.id};lastSig='';refresh()}},500);
+let seeking=false;
+function load(){cur=S.tracks.find(t=>t.id===queue[qi]);if(!cur)return;A.src='/media/'+cur.file+'?v='+cur.file;A.play();$('#player').style.display='block';$('#pTitle').textContent=cur.title;lastSig='';refresh()}
+A.onended=()=>{if(qi<queue.length-1){qi++;load()}};
+A.onplay=A.onpause=()=>$('#pIco').innerHTML=A.paused?'<path d="M8 5v14l11-7z"/>':'<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+A.ontimeupdate=()=>{if(!A.duration)return;$('#seek').value=A.currentTime/A.duration*1000;$('#pTime').textContent=fmtS(A.currentTime)+' / '+fmtS(A.duration)};
+$('#seek').oninput=e=>{if(NATIVE){seeking=true;return}if(A.duration)A.currentTime=e.target.value/1000*A.duration};
+$('#seek').onchange=e=>{if(NATIVE){const s=JSON.parse(Android.state());Android.seek(e.target.value/1000*s.dur);seeking=false}};
+$('#pPlay').onclick=()=>NATIVE?Android.toggle():(A.paused?A.play():A.pause());
+$('#pNext').onclick=()=>{if(NATIVE)return Android.next();if(qi<queue.length-1){qi++;load()}};
+$('#pPrev').onclick=()=>{if(NATIVE)return Android.prev();if(A.currentTime>3||qi===0)A.currentTime=0;else{qi--;load()}};
+function ctxIds(ctx){if(ctx==='pl'){const p=S.playlists.find(x=>x.id===openPl);return p?p.tracks.filter(id=>S.tracks.find(t=>t.id===id)):[]}
+  const q=$('#search').value.toLowerCase();return S.tracks.filter(t=>t.title.toLowerCase().includes(q)).map(t=>t.id)}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-play]');if(p){const ids=ctxIds(p.dataset.ctx);playList(ids,Math.max(0,ids.indexOf(p.dataset.play)))}
+  const m=e.target.closest('[data-tm]');if(m)trackMenu(m.dataset.tm,m.dataset.ctx);
+  const o=e.target.closest('[data-open]');if(o){openPl=o.dataset.open;renderPls()}});
+$('#playAll').onclick=()=>{const ids=ctxIds('lib');if(ids.length)playList(ids,0)};
+if('mediaSession' in navigator){navigator.mediaSession.setActionHandler('nexttrack',()=>$('#pNext').click());navigator.mediaSession.setActionHandler('previoustrack',()=>$('#pPrev').click())}
+
+// Sheets
+function sheet(html){$('#sheetIn').innerHTML=html;$('#sheet').classList.add('open')}
+function closeSheet(){$('#sheet').classList.remove('open')}
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
+function trackMenu(id,ctx){const t=S.tracks.find(x=>x.id===id);if(!t)return;
+  sheet(`<h3>${esc(t.title)}</h3><div class="menu">
+    <button data-a="trim">✂ Schneiden</button><button data-a="addpl">＋ Zu Playlist hinzufügen</button>
+    ${ctx==='pl'?'<button data-a="up">↑ Nach oben</button><button data-a="down">↓ Nach unten</button><button data-a="rmpl">Aus Playlist entfernen</button>':''}
+    <button data-a="rename">✎ Umbenennen</button>
+    ${t.source?`<button data-a="src">↗ Original-Link öffnen</button>`:''}
+    <button data-a="del" class="danger">🗑 Löschen</button><button data-a="x" class="ghost">Schließen</button></div>`);
+  $('#sheetIn').onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
+    const pl=S.playlists.find(x=>x.id===openPl);
+    if(a==='x')closeSheet();
+    if(a==='trim'){closeSheet();openTrim(t)}
+    if(a==='src')window.open(t.source);
+    if(a==='rename'){const n=prompt('Neuer Name',t.title);if(n){await api(`/api/tracks/${id}/rename`,{title:n});closeSheet()}}
+    if(a==='del'){if(confirm('Aus der App löschen?')){const dev=confirm('Auch die Datei im Handy-Musikordner löschen?');await api(`/api/tracks/${id}/delete`,{device:dev});closeSheet()}}
+    if(a==='addpl'){sheet(`<h3>Zu Playlist</h3><div class="menu">${S.playlists.map(p=>`<button data-p="${p.id}">${esc(p.name)}</button>`).join('')}<button data-p="new" class="pri">＋ Neue Playlist</button></div>`);
+      $('#sheetIn').onclick=async e=>{const pid=e.target.dataset.p;if(!pid)return;
+        if(pid==='new'){const n=prompt('Name der Playlist');if(!n)return;await api('/api/playlists',{name:n,tracks:[id]})}
+        else{const p=S.playlists.find(x=>x.id===pid);if(!p.tracks.includes(id))await api(`/api/playlists/${pid}/update`,{tracks:[...p.tracks,id]})}
+        toast('Hinzugefügt');closeSheet();refresh()};return}
+    if(pl&&(a==='up'||a==='down'||a==='rmpl')){let tr=[...pl.tracks];const i=tr.indexOf(id);
+      if(a==='rmpl')tr.splice(i,1);else{const j=a==='up'?i-1:i+1;if(j<0||j>=tr.length)return;[tr[i],tr[j]]=[tr[j],tr[i]]}
+      await api(`/api/playlists/${pl.id}/update`,{tracks:tr});closeSheet()}
+    refresh()}}
+$('#newPl').onclick=async()=>{const n=prompt('Name der Playlist');if(n){const p=await api('/api/playlists',{name:n});openPl=p.id;refresh()}};
+$('#plBack').onclick=()=>{openPl=null;renderPls()};
+$('#plPlay').onclick=()=>{const ids=ctxIds('pl');if(ids.length)playList(ids,0)};
+$('#plMenu').onclick=()=>{const p=S.playlists.find(x=>x.id===openPl);
+  sheet(`<h3>${esc(p.name)}</h3><div class="menu"><button data-a="ren">✎ Umbenennen</button><button data-a="del" class="danger">🗑 Playlist löschen</button><button data-a="x" class="ghost">Schließen</button></div>`);
+  $('#sheetIn').onclick=async e=>{const a=e.target.dataset.a;if(a==='x')closeSheet();
+    if(a==='ren'){const n=prompt('Neuer Name',p.name);if(n)await api(`/api/playlists/${p.id}/update`,{name:n});closeSheet()}
+    if(a==='del'&&confirm('Playlist löschen? (Die Lieder bleiben erhalten)')){await api(`/api/playlists/${p.id}/delete`,{});openPl=null;closeSheet()}refresh()}};
+
+// Trim
+const C=$('#wave'),X=C.getContext('2d');let T=null,W=null,ts=0,te=0,drag=null;const P=new Audio();
+async function openTrim(t){if(NATIVE)Android.pause();T=t;$('#trimTitle').textContent='Schneiden: '+t.title;$('#trimSheet').classList.add('open');A.pause();
+  W=null;draw();W=await api(`/api/tracks/${t.id}/wave`);ts=0;te=W.duration;P.src='/media/'+t.file+'?v='+t.file;draw()}
+function draw(){const r=C.getBoundingClientRect(),d=devicePixelRatio||1;C.width=r.width*d;C.height=r.height*d;X.setTransform(d,0,0,d,0,0);
+  const w=r.width,h=r.height;X.clearRect(0,0,w,h);if(!W){X.fillStyle='#8fa69c';X.fillText('Lade Wellenform…',12,20);return}
+  const n=W.peaks.length,mx=Math.max(...W.peaks,.01);
+  for(let i=0;i<n;i++){const x=i/n*w,tt=i/n*W.duration,v=W.peaks[i]/mx*(h/2-6);X.fillStyle=tt>=ts&&tt<=te?'#3ccf9a':'#3a4f47';X.fillRect(x,h/2-v,Math.max(1,w/n-.3),v*2||1)}
+  const xs=ts/W.duration*w,xe=te/W.duration*w;X.fillStyle='rgba(0,0,0,.45)';X.fillRect(0,0,xs,h);X.fillRect(xe,0,w-xe,h);
+  for(const x of [xs,xe]){X.fillStyle='#3ccf9a';X.fillRect(x-1.5,0,3,h);X.beginPath();X.arc(x,h-14,11,0,7);X.fill()}
+  if(!P.paused){const xp=P.currentTime/W.duration*w;X.fillStyle='#fff';X.fillRect(xp-1,0,2,h)}
+  $('#tStart').textContent=fmt(ts);$('#tEnd').textContent=fmt(te);$('#tLen').textContent='Länge '+fmt(te-ts)}
+const tAt=e=>{const r=C.getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*W.duration};
+C.onpointerdown=e=>{if(!W)return;const t=tAt(e);drag=Math.abs(t-ts)<Math.abs(t-te)?'s':'e';C.setPointerCapture(e.pointerId);move(e)};
+C.onpointermove=e=>{if(drag)move(e)};C.onpointerup=()=>drag=null;
+function move(e){const t=tAt(e);if(drag==='s')ts=Math.min(t,te-0.3);else te=Math.max(t,ts+0.3);draw()}
+document.querySelector('.nudge').onclick=e=>{const n=e.target.dataset.n;if(!n||!W)return;const[k,v]=n.split(',');
+  if(k==='s')ts=Math.min(Math.max(0,ts+ +v),te-0.3);else te=Math.max(Math.min(W.duration,te+ +v),ts+0.3);draw()};
+$('#trimPrev').onclick=()=>{if(!P.paused){P.pause();$('#trimPrev').textContent='▶ Anhören';return}P.currentTime=ts;P.play();$('#trimPrev').textContent='■ Stopp';
+  const loop=()=>{if(P.paused)return;if(P.currentTime>=te){P.pause();$('#trimPrev').textContent='▶ Anhören'}draw();requestAnimationFrame(loop)};loop()};
+function closeTrim(){P.pause();$('#trimPrev').textContent='▶ Anhören';$('#trimSheet').classList.remove('open')}
+$('#trimCancel').onclick=closeTrim;
+async function doTrim(copy){if(!W)return;$('#trimSave').disabled=$('#trimCopy').disabled=true;
+  await api(`/api/tracks/${T.id}/trim`,{start:ts,end:te,copy});$('#trimSave').disabled=$('#trimCopy').disabled=false;closeTrim();toast('Gespeichert – auch im Handy-Musikordner');refresh()}
+$('#trimSave').onclick=()=>doTrim(false);$('#trimCopy').onclick=()=>doTrim(true);
+addEventListener('resize',()=>W&&draw());
+window.goBack=()=>{if($('#trimSheet').classList.contains('open')){closeTrim();return true}
+  if($('#sheet').classList.contains('open')){closeSheet();return true}
+  if(openPl){openPl=null;renderPls();return true}
+  const neu=document.querySelector('nav button[data-tab=neu]');if(!neu.classList.contains('on')){neu.click();return true}return false};
+if(NATIVE){const u=document.createElement('div');u.className='row';u.style.margin='14px 4px';
+  u.innerHTML='<span class="mut grow" id="ytst"></span><button class="small ghost" id="ytupd">Downloader aktualisieren</button>';
+  $('#tab-neu').appendChild(u);$('#ytupd').onclick=async()=>{toast('Aktualisiere …');const r=await api('/api/update',{});toast(r.message)};
+  setInterval(()=>{$('#ytst').textContent=S.yt_status||''},1500)}
+if('serviceWorker' in navigator&&!NATIVE)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+</body>
+</html>
