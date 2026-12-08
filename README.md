@@ -6,7 +6,7 @@ Mit Playlists, Schneiden und Abspielen im Hintergrund.
 
 ## Installieren
 **Download (immer die neueste Version):**
-https://github.com/adisorfa-tech/nur-stimme./releases/latest/download/PureVoice.apk
+https://github.com/adisorfa-tech/PureVoice/releases/latest/download/PureVoice.apk
 
 Am Handy öffnen und installieren.
 Android fragt einmal, ob Installationen aus dieser Quelle erlaubt sind → erlauben.
