@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f1a17">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg">
-<title>Nur Stimme</title>
+<title>PureVoice</title>
 <style>
 :root{--bg:#0f1a17;--card:#17241f;--card2:#1f302a;--line:#2a3f37;--text:#e8f1ed;--mut:#8fa69c;--acc:#3ccf9a;--accd:#1f7a5a;--err:#ff7a6b;--warn:#f2c14e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -47,6 +47,9 @@ button:disabled{opacity:.45}
 #player .icon{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #player .icon svg{pointer-events:none}
 .playing .title{color:var(--acc)}
+.chk{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;flex:none;font-weight:700}
+.track.sel{background:rgba(60,207,154,.08)}
+.track.sel .chk{background:var(--acc);border-color:var(--acc);color:#06281c}
 nav{position:fixed;bottom:0;left:0;right:0;background:#0b1411;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
 nav button{flex:1;background:transparent;border-radius:0;padding:10px 0 12px;color:var(--mut);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav button svg{width:22px;height:22px;fill:currentColor}
@@ -70,7 +73,7 @@ h2{font-size:17px;margin:16px 4px 4px}
 </style>
 </head>
 <body>
-<header><img src="/icon.svg" alt=""><h1>Nur Stimme</h1><span class="grow"></span><span id="conn" class="mut"></span></header>
+<header><img src="/icon.svg" alt=""><h1>PureVoice</h1><span class="grow"></span><span id="conn" class="mut"></span></header>
 <main>
 <!-- NEU -->
 <section id="tab-neu">
@@ -96,7 +99,16 @@ h2{font-size:17px;margin:16px 4px 4px}
 </section>
 <!-- BIBLIOTHEK -->
 <section id="tab-lib" class="hidden">
-  <div class="row" style="margin:6px 0"><input type="text" id="search" placeholder="Suchen…"><button class="ghost" id="playAll">Alle abspielen</button></div>
+  <div class="row" style="margin:6px 0"><input type="text" id="search" placeholder="Suchen…"><button class="ghost" id="playAll">▶ Alle</button><button class="ghost" id="selBtn">Auswählen</button></div>
+  <div class="card hidden" id="selBar" style="position:sticky;top:56px;z-index:4;padding:10px">
+    <div class="row" style="margin-bottom:8px"><b class="grow" id="selCount">0 ausgewählt</b><button class="small ghost" id="selAll">Alle</button><button class="small ghost" id="selDone">Fertig</button></div>
+    <div class="row wrap" style="gap:6px">
+      <button class="small" data-sa="play">▶ Abspielen</button>
+      <button class="small" data-sa="pl">＋ Playlist</button>
+      <button class="small" data-sa="share" id="selShare">📤 Teilen</button>
+      <button class="small" data-sa="del" style="color:var(--err)">🗑 Löschen</button>
+    </div>
+  </div>
   <div class="card" id="tracks"></div>
   <p class="mut" id="musicDir" style="margin:4px"></p>
   <button class="ghost hidden" id="openDir" style="width:100%;margin-top:6px">📁 Ordner am Handy öffnen</button>
@@ -194,11 +206,17 @@ function renderJobs(){
       ${j.status==='fehler'?`<div class="mut" style="color:var(--err);font-size:13px;margin-top:4px">${esc(j.error)}</div>`:''}
       ${j.status==='läuft'?`<div class="bar"><i style="width:${j.progress}%"></i></div>`:''}</div><div style="display:flex;flex-direction:column;gap:6px">${btn}</div></div>`}).join('');
 }
+let selMode=false;const sel=new Set();
 function trackRow(t,ctx){const pl=cur&&cur.id===t.id?' playing':'';
+  if(selMode&&ctx==='lib'){const on=sel.has(t.id);
+    return `<div class="track${on?' sel':''}" data-sel="${t.id}"><span class="chk">${on?'✓':''}</span>
+    <div class="grow"><div class="title">${esc(t.title)}</div><div class="mut">${fmtS(t.duration)}</div></div></div>`}
   return `<div class="track${pl}"><button class="icon" data-play="${t.id}" data-ctx="${ctx}"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
   <div class="grow" data-play="${t.id}" data-ctx="${ctx}"><div class="title">${esc(t.title)}</div><div class="mut">${fmtS(t.duration)}${t.removed_sec?' · '+t.removed_sec+' s Pausen entfernt':''}</div></div>
   <button class="icon" data-tm="${t.id}" data-ctx="${ctx}">⋯</button></div>`}
-function renderTracks(){const q=$('#search').value.toLowerCase();const ts=S.tracks.filter(t=>t.title.toLowerCase().includes(q));
+function renderSel(){$('#selBar').classList.toggle('hidden',!selMode);$('#selBtn').classList.toggle('hidden',selMode);$('#playAll').classList.toggle('hidden',selMode);
+  $('#selCount').textContent=sel.size+' ausgewählt';$('#selShare').classList.toggle('hidden',!(window.Android&&Android.shareMany))}
+function renderTracks(){renderSel();const q=$('#search').value.toLowerCase();const ts=S.tracks.filter(t=>t.title.toLowerCase().includes(q));
   $('#tracks').innerHTML=ts.length?ts.map(t=>trackRow(t,'lib')).join(''):'<div class="empty">Noch keine Acapellas.</div>';
   $('#musicDir').textContent=S.music_dir?'Gespeichert auch im Handy-Ordner: '+S.music_dir.replace(/^.*?(\/Music\/)/,'Musik/').replace(/^\//,''):''}
 function renderPls(){
@@ -258,9 +276,26 @@ holdBtn($('#pNext'),1,doNext);holdBtn($('#pPrev'),-1,doPrev);
 holdBtn($('#pFwd'),1,()=>{const[p]=posNow();seekTo(p+10)});holdBtn($('#pBack'),-1,()=>{const[p]=posNow();seekTo(p-10)});
 function ctxIds(ctx){if(ctx==='pl'){const p=S.playlists.find(x=>x.id===openPl);return p?p.tracks.filter(id=>S.tracks.find(t=>t.id===id)):[]}
   const q=$('#search').value.toLowerCase();return S.tracks.filter(t=>t.title.toLowerCase().includes(q)).map(t=>t.id)}
-document.addEventListener('click',e=>{const p=e.target.closest('[data-play]');if(p){const ids=ctxIds(p.dataset.ctx);playList(ids,Math.max(0,ids.indexOf(p.dataset.play)))}
+document.addEventListener('click',e=>{const sx=e.target.closest('[data-sel]');if(sx){const id=sx.dataset.sel;sel.has(id)?sel.delete(id):sel.add(id);renderTracks();return}
+  const p=e.target.closest('[data-play]');if(p){const ids=ctxIds(p.dataset.ctx);playList(ids,Math.max(0,ids.indexOf(p.dataset.play)))}
   const m=e.target.closest('[data-tm]');if(m)trackMenu(m.dataset.tm,m.dataset.ctx);
   const o=e.target.closest('[data-open]');if(o){openPl=o.dataset.open;renderPls()}});
+$('#selBtn').onclick=()=>{selMode=true;sel.clear();renderTracks()};
+$('#selDone').onclick=()=>{selMode=false;sel.clear();renderTracks()};
+$('#selAll').onclick=()=>{const q=$('#search').value.toLowerCase();const ids=S.tracks.filter(t=>t.title.toLowerCase().includes(q)).map(t=>t.id);
+  if(ids.every(i=>sel.has(i)))sel.clear();else ids.forEach(i=>sel.add(i));renderTracks()};
+const selIds=()=>S.tracks.map(t=>t.id).filter(i=>sel.has(i));
+$('#selBar').addEventListener('click',async e=>{const a=e.target.dataset.sa;if(!a)return;const ids=selIds();if(!ids.length)return toast('Zuerst Lieder antippen');
+  if(a==='play')playList(ids,0);
+  if(a==='share')Android.shareMany(JSON.stringify(ids));
+  if(a==='del'){if(!confirm(ids.length+' Lied(er) aus der App löschen?'))return;const dev=confirm('Auch die Dateien im Handy-Musikordner löschen?');
+    for(const id of ids)await api(`/api/tracks/${id}/delete`,{device:dev});sel.clear();selMode=false;toast('Gelöscht');refresh()}
+  if(a==='pl'){sheet(`<h3>${ids.length} Lied(er) zu Playlist</h3><div class="menu"><button data-p="new" class="pri">＋ Neue Playlist</button>${S.playlists.map(p=>`<button data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`);
+    $('#sheetIn').onclick=async e=>{const pid=e.target.dataset.p;if(!pid)return;
+      if(pid==='new'){const n=prompt('Name der Playlist');if(!n)return;await api('/api/playlists',{name:n,tracks:ids})}
+      else{const p=S.playlists.find(x=>x.id===pid);await api(`/api/playlists/${pid}/update`,{tracks:[...p.tracks,...ids.filter(i=>!p.tracks.includes(i))]})}
+      closeSheet();selMode=false;sel.clear();toast('Zur Playlist hinzugefügt');refresh()}}
+});
 $('#playAll').onclick=()=>{const ids=ctxIds('lib');if(ids.length)playList(ids,0)};
 if('mediaSession' in navigator){navigator.mediaSession.setActionHandler('nexttrack',()=>$('#pNext').click());navigator.mediaSession.setActionHandler('previoustrack',()=>$('#pPrev').click())}
 
@@ -331,6 +366,7 @@ addEventListener('resize',()=>W&&draw());
 if(NATIVE){$('#openDir').classList.remove('hidden');$('#openDir').onclick=()=>Android.openFolder()}
 window.goBack=()=>{if($('#trimSheet').classList.contains('open')){closeTrim();return true}
   if($('#sheet').classList.contains('open')){closeSheet();return true}
+  if(selMode){selMode=false;sel.clear();renderTracks();return true}
   if(openPl){openPl=null;renderPls();return true}
   const neu=document.querySelector('nav button[data-tab=neu]');if(!neu.classList.contains('on')){neu.click();return true}return false};
 if(NATIVE){const u=document.createElement('div');u.className='row';u.style.margin='14px 4px';

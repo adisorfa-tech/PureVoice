@@ -42,7 +42,7 @@ class WorkService : Service() {
         val (title, text, prog) = synchronized(Core.lock) {
             val running = Core.jobs().firstOrNull { it.optString("status") == "läuft" }
             val waiting = Core.jobs().count { it.optString("status") == "wartet" }
-            Triple(running?.optString("title") ?: "Nur Stimme",
+            Triple(running?.optString("title") ?: "PureVoice",
                 (running?.let { it.optString("step") + " · " + it.optInt("progress") + "%" } ?: "Bereit") +
                     (if (waiting > 0) " · noch $waiting in der Warteschlange" else ""),
                 running?.optInt("progress") ?: 0)

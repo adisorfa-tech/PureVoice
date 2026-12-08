@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Herzstück: Datenbank, Warteschlange, Download, KI, Export. */
 object Core {
-    private const val TAG = "NurStimme"
+    private const val TAG = "PureVoice"
     lateinit var ctx: Context
     lateinit var libDir: File
     lateinit var tmpDir: File

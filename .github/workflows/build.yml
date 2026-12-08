@@ -38,19 +38,19 @@ jobs:
       - name: APK umbenennen
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk "out/NurStimme-1.0.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/*.apk "out/PureVoice-1.0.${{ github.run_number }}.apk"
           ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NurStimme-APK
+          name: PureVoice-APK
           path: out/*.apk
 
       - name: Release veröffentlichen
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Nur Stimme 1.0.${{ github.run_number }}
+          name: PureVoice 1.0.${{ github.run_number }}
           body: "APK herunterladen und am Handy öffnen, um zu installieren."
           files: out/*.apk
           make_latest: true

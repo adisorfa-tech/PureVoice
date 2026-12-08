@@ -37,7 +37,7 @@ object Player {
 
     private fun ensureSession() {
         if (session != null) return
-        session = MediaSession(Core.ctx, "NurStimme").apply {
+        session = MediaSession(Core.ctx, "PureVoice").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = resume()
                 override fun onPause() = pause()
@@ -69,7 +69,7 @@ object Player {
         }
         session?.setMetadata(MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, t.optString("title"))
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, "Nur Stimme")
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, "PureVoice")
             .putLong(MediaMetadata.METADATA_KEY_DURATION, mp!!.duration.toLong()).build())
         if (autoplay) resume() else update()
     }
@@ -155,8 +155,8 @@ class PlayerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(this, CH)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle(t?.optString("title") ?: "Nur Stimme")
-            .setContentText("Nur Stimme")
+            .setContentTitle(t?.optString("title") ?: "PureVoice")
+            .setContentText("PureVoice")
             .setContentIntent(open)
             .setOngoing(Player.playing)
             .setDeleteIntent(PendingIntent.getService(this, 9, Intent(this, PlayerService::class.java).setAction("stop"),

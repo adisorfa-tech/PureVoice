@@ -65,7 +65,7 @@ class MainActivity : Activity() {
 
     private fun showError(text: String) {
         android.app.AlertDialog.Builder(this)
-            .setTitle("Nur Stimme – Fehler")
+            .setTitle("PureVoice – Fehler")
             .setMessage(text.take(3000))
             .setPositiveButton("Kopieren") { _, _ ->
                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -106,6 +106,20 @@ class MainActivity : Activity() {
         val i = Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_TITLE, t.optString("title")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(i, "Acapella teilen"))
+    }
+
+    /** Mehrere Acapellas auf einmal teilen. */
+    private fun shareTracks(ids: List<String>) {
+        val uris = ArrayList<Uri>()
+        for (id in ids) {
+            val e = Core.find("tracks", id)?.optString("export") ?: continue
+            if (e.startsWith("content://")) uris += Uri.parse(e)
+        }
+        if (uris.isEmpty()) { Toast.makeText(this, "Dateien sind im Ordner Musik/Acapella", Toast.LENGTH_LONG).show(); return }
+        val i = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+                else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        i.setType("audio/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(i, "${uris.size} Acapella(s) teilen"))
     }
 
     private fun askPermissions() {
@@ -161,6 +175,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun state(): String = Player.state()
         @JavascriptInterface fun openFolder() = runOnUiThread { openMusicFolder() }
         @JavascriptInterface fun share(trackId: String) = runOnUiThread { shareTrack(trackId) }
+        @JavascriptInterface fun shareMany(idsJson: String) {
+            val a = JSONArray(idsJson); val ids = (0 until a.length()).map { a.getString(it) }
+            runOnUiThread { shareTracks(ids) }
+        }
         @JavascriptInterface fun version(): String = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
         } catch (_: Exception) { "" }
