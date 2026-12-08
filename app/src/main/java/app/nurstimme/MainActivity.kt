@@ -173,6 +173,15 @@ class MainActivity : Activity() {
         @JavascriptInterface fun prev() = runOnUiThread { Player.prev() }
         @JavascriptInterface fun seek(sec: Double) = runOnUiThread { Player.seek((sec * 1000).toLong()) }
         @JavascriptInterface fun state(): String = Player.state()
+        @JavascriptInterface fun setBars(bg: String, nav: String, light: Boolean) = runOnUiThread {
+            try {
+                window.statusBarColor = Color.parseColor(bg); window.navigationBarColor = Color.parseColor(nav)
+                web.setBackgroundColor(Color.parseColor(bg))
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = if (light)
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+            } catch (_: Throwable) { }
+        }
         @JavascriptInterface fun openFolder() = runOnUiThread { openMusicFolder() }
         @JavascriptInterface fun share(trackId: String) = runOnUiThread { shareTrack(trackId) }
         @JavascriptInterface fun shareMany(idsJson: String) {

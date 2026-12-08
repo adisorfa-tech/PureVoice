@@ -8,7 +8,7 @@
 <link rel="icon" href="/icon.svg">
 <title>PureVoice</title>
 <style>
-:root{--bg:#0f1a17;--card:#17241f;--card2:#1f302a;--line:#2a3f37;--text:#e8f1ed;--mut:#8fa69c;--acc:#3ccf9a;--accd:#1f7a5a;--err:#ff7a6b;--warn:#f2c14e}
+:root{--bg:#0f1a17;--card:#17241f;--card2:#1f302a;--line:#2a3f37;--text:#e8f1ed;--mut:#8fa69c;--acc:#3ccf9a;--accd:#1f7a5a;--onacc:#06281c;--nav:#0b1411;--err:#ff7a6b;--warn:#f2c14e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
@@ -19,8 +19,8 @@ main{padding:0 14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
 textarea{width:100%;min-height:120px;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:15px;resize:vertical}
 input[type=text]{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
-button{font:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--card2);color:var(--text);cursor:pointer}
-button.pri{background:var(--acc);color:#06281c;font-weight:650}
+button{font:inherit;white-space:nowrap;border:0;border-radius:12px;padding:11px 14px;background:var(--card2);color:var(--text);cursor:pointer}
+button.pri{background:var(--acc);color:var(--onacc);font-weight:650}
 button.ghost{background:transparent;border:1px solid var(--line)}
 button.small{padding:7px 10px;font-size:14px;border-radius:10px}
 button:disabled{opacity:.45}
@@ -49,8 +49,8 @@ button:disabled{opacity:.45}
 .playing .title{color:var(--acc)}
 .chk{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;flex:none;font-weight:700}
 .track.sel{background:rgba(60,207,154,.08)}
-.track.sel .chk{background:var(--acc);border-color:var(--acc);color:#06281c}
-nav{position:fixed;bottom:0;left:0;right:0;background:#0b1411;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+.track.sel .chk{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--nav);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
 nav button{flex:1;background:transparent;border-radius:0;padding:10px 0 12px;color:var(--mut);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav button svg{width:22px;height:22px;fill:currentColor}
 nav button.on{color:var(--acc)}
@@ -60,7 +60,7 @@ nav button.on{color:var(--acc)}
 .empty{color:var(--mut);text-align:center;padding:24px 8px}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;align-items:flex-end}
 .sheet.open{display:flex}
-.sheet .in{background:var(--card);width:100%;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.sheet .in{background:var(--card);color:var(--text);width:100%;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 .sheet h3{margin:4px 0 12px;font-size:18px}
 .menu button{display:block;width:100%;text-align:left;margin:6px 0;background:var(--card2)}
 .menu button.danger{color:var(--err)}
@@ -73,7 +73,7 @@ h2{font-size:17px;margin:16px 4px 4px}
 </style>
 </head>
 <body>
-<header><img src="/icon.svg" alt=""><h1>PureVoice</h1><span class="grow"></span><span id="conn" class="mut"></span></header>
+<header><img src="/icon.svg" alt=""><h1>PureVoice</h1><span class="grow"></span><span id="conn" class="mut"></span><button class="icon" id="themeBtn" title="Farben" style="background:transparent;font-size:20px">🎨</button></header>
 <main>
 <!-- NEU -->
 <section id="tab-neu">
@@ -168,6 +168,21 @@ h2{font-size:17px;margin:16px 4px 4px}
 
 <script>
 const $=s=>document.querySelector(s);
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const THEMES={
+ smaragd:{name:'Smaragd',bg:'#0f1a17',card:'#17241f',card2:'#1f302a',line:'#2a3f37',text:'#e8f1ed',mut:'#8fa69c',acc:'#3ccf9a',accd:'#1f7a5a',onacc:'#06281c',nav:'#0b1411'},
+ ozean:{name:'Ozean',bg:'#0d1520',card:'#142030',card2:'#1b2a3d',line:'#283a52',text:'#e6eef7',mut:'#8ea2b8',acc:'#4fb3ff',accd:'#1f5f99',onacc:'#04223d',nav:'#09111a'},
+ lavendel:{name:'Lavendel',bg:'#15121f',card:'#1e1a2c',card2:'#272238',line:'#362f4d',text:'#eeeaf7',mut:'#a49cba',acc:'#b18cff',accd:'#6b4fb3',onacc:'#1e0f42',nav:'#100d18'},
+ gold:{name:'Gold',bg:'#17140d',card:'#221d13',card2:'#2d261a',line:'#433927',text:'#f4efe4',mut:'#b0a58c',acc:'#f2c14e',accd:'#9a7420',onacc:'#2e2206',nav:'#110f09'},
+ rose:{name:'Rosé',bg:'#1b1115',card:'#28191f',card2:'#332028',line:'#4a2e39',text:'#f7eaef',mut:'#b89aa6',acc:'#ff7ca8',accd:'#a8456a',onacc:'#3d0b1e',nav:'#140c10'},
+ hell:{name:'Hell',bg:'#f3f6f4',card:'#ffffff',card2:'#eaf0ec',line:'#d5e0da',text:'#13201b',mut:'#5f7168',acc:'#13936a',accd:'#13936a',onacc:'#ffffff',nav:'#ffffff'}};
+function applyTheme(k){const t=THEMES[k]||THEMES.smaragd;const r=document.documentElement.style;
+  for(const v of ['bg','card','card2','line','text','mut','acc','accd','onacc','nav'])r.setProperty('--'+v,t[v]);
+  document.querySelector('meta[name=theme-color]').content=t.bg;
+  try{localStorage.setItem('theme',k)}catch(e){}
+  if(window.Android&&Android.setBars)Android.setBars(t.bg,t.nav,k==='hell')}
+let curTheme='smaragd';try{curTheme=localStorage.getItem('theme')||'smaragd'}catch(e){}
+applyTheme(curTheme);
 const api=async(p,b)=>{const r=await fetch(p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=s=>{s=Math.max(0,s||0);const m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')};
@@ -344,10 +359,10 @@ async function openTrim(t){if(NATIVE)Android.pause();T=t;$('#trimTitle').textCon
 function draw(){const r=C.getBoundingClientRect(),d=devicePixelRatio||1;C.width=r.width*d;C.height=r.height*d;X.setTransform(d,0,0,d,0,0);
   const w=r.width,h=r.height;X.clearRect(0,0,w,h);if(!W){X.fillStyle='#8fa69c';X.fillText('Lade Wellenform…',12,20);return}
   const n=W.peaks.length,mx=Math.max(...W.peaks,.01);
-  for(let i=0;i<n;i++){const x=i/n*w,tt=i/n*W.duration,v=W.peaks[i]/mx*(h/2-6);X.fillStyle=tt>=ts&&tt<=te?'#3ccf9a':'#3a4f47';X.fillRect(x,h/2-v,Math.max(1,w/n-.3),v*2||1)}
+  for(let i=0;i<n;i++){const x=i/n*w,tt=i/n*W.duration,v=W.peaks[i]/mx*(h/2-6);X.fillStyle=tt>=ts&&tt<=te?cssv('--acc'):cssv('--line');X.fillRect(x,h/2-v,Math.max(1,w/n-.3),v*2||1)}
   const xs=ts/W.duration*w,xe=te/W.duration*w;X.fillStyle='rgba(0,0,0,.45)';X.fillRect(0,0,xs,h);X.fillRect(xe,0,w-xe,h);
-  for(const x of [xs,xe]){X.fillStyle='#3ccf9a';X.fillRect(x-1.5,0,3,h);X.beginPath();X.arc(x,h-14,11,0,7);X.fill()}
-  if(!P.paused){const xp=P.currentTime/W.duration*w;X.fillStyle='#fff';X.fillRect(xp-1,0,2,h)}
+  for(const x of [xs,xe]){X.fillStyle=cssv('--acc');X.fillRect(x-1.5,0,3,h);X.beginPath();X.arc(x,h-14,11,0,7);X.fill()}
+  if(!P.paused){const xp=P.currentTime/W.duration*w;X.fillStyle=cssv('--text');X.fillRect(xp-1,0,2,h)}
   $('#tStart').textContent=fmt(ts);$('#tEnd').textContent=fmt(te);$('#tLen').textContent='Länge '+fmt(te-ts)}
 const tAt=e=>{const r=C.getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*W.duration};
 C.onpointerdown=e=>{if(!W)return;const t=tAt(e);drag=Math.abs(t-ts)<Math.abs(t-te)?'s':'e';C.setPointerCapture(e.pointerId);move(e)};
@@ -364,6 +379,11 @@ async function doTrim(copy){if(!W)return;$('#trimSave').disabled=$('#trimCopy').
 $('#trimSave').onclick=()=>doTrim(false);$('#trimCopy').onclick=()=>doTrim(true);
 addEventListener('resize',()=>W&&draw());
 if(NATIVE){$('#openDir').classList.remove('hidden');$('#openDir').onclick=()=>Android.openFolder()}
+$('#themeBtn').onclick=()=>{sheet(`<h3>Farben</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${Object.entries(THEMES).map(([k,t])=>
+  `<button data-th="${k}" style="background:${t.bg};color:${t.text};border:2px solid ${k===curTheme?t.acc:t.line};padding:14px 6px;border-radius:14px">
+   <span style="display:block;width:28px;height:28px;border-radius:50%;background:${t.acc};margin:0 auto 6px"></span>${t.name}</button>`).join('')}</div>
+   <button class="ghost" data-th="x" style="width:100%;margin-top:12px">Schließen</button>`);
+  $('#sheetIn').onclick=e=>{const b=e.target.closest('[data-th]');if(!b)return;if(b.dataset.th!=='x'){curTheme=b.dataset.th;applyTheme(curTheme);if(W)draw()}closeSheet()}};
 window.goBack=()=>{if($('#trimSheet').classList.contains('open')){closeTrim();return true}
   if($('#sheet').classList.contains('open')){closeSheet();return true}
   if(selMode){selMode=false;sel.clear();renderTracks();return true}
