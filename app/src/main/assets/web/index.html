@@ -43,6 +43,8 @@ button:disabled{opacity:.45}
 .badge.ok{color:var(--acc)} .badge.err{color:var(--err)} .badge.run{color:var(--warn)}
 .icon{width:40px;height:40px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .icon svg{width:20px;height:20px;fill:currentColor}
+.icon.holding{background:var(--accd);color:#fff}
+#player .icon{touch-action:none;user-select:none;-webkit-user-select:none}
 .playing .title{color:var(--acc)}
 nav{position:fixed;bottom:0;left:0;right:0;background:#0b1411;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
 nav button{flex:1;background:transparent;border-radius:0;padding:10px 0 12px;color:var(--mut);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -233,8 +235,21 @@ A.ontimeupdate=()=>{if(!A.duration)return;$('#seek').value=A.currentTime/A.durat
 $('#seek').oninput=e=>{if(NATIVE){seeking=true;return}if(A.duration)A.currentTime=e.target.value/1000*A.duration};
 $('#seek').onchange=e=>{if(NATIVE){const s=JSON.parse(Android.state());Android.seek(e.target.value/1000*s.dur);seeking=false}};
 $('#pPlay').onclick=()=>NATIVE?Android.toggle():(A.paused?A.play():A.pause());
-$('#pNext').onclick=()=>{if(NATIVE)return Android.next();if(qi<queue.length-1){qi++;load()}};
-$('#pPrev').onclick=()=>{if(NATIVE)return Android.prev();if(A.currentTime>3||qi===0)A.currentTime=0;else{qi--;load()}};
+function doNext(){if(NATIVE)return Android.next();if(qi<queue.length-1){qi++;load()}}
+function doPrev(){if(NATIVE)return Android.prev();if(A.currentTime>3||qi===0)A.currentTime=0;else{qi--;load()}}
+// Gedrückt halten = spulen (wird schneller, je länger man hält)
+function posNow(){if(NATIVE){try{const s=JSON.parse(Android.state());return[s.pos,s.dur]}catch(e){return[0,0]}}return[A.currentTime||0,A.duration||0]}
+function seekTo(t){const[_,d]=posNow();t=Math.max(0,Math.min(d?d-0.5:t,t));if(NATIVE)Android.seek(t);else A.currentTime=t;
+  if(d){$('#seek').value=t/d*1000;$('#pTime').textContent=fmtS(t)+' / '+fmtS(d)}}
+function holdBtn(btn,dir,tap){let timer=null,iv=null,held=false,n=0;
+  const stop=()=>{clearTimeout(timer);clearInterval(iv);timer=iv=null;btn.classList.remove('holding')};
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();held=false;n=0;
+    timer=setTimeout(()=>{held=true;btn.classList.add('holding');if(navigator.vibrate)navigator.vibrate(15);
+      iv=setInterval(()=>{n++;const step=n<10?2:n<25?5:10;const[p]=posNow();seekTo(p+dir*step)},200)},350)});
+  btn.addEventListener('pointerup',e=>{const wasHeld=held;stop();if(!wasHeld)tap()});
+  btn.addEventListener('pointerleave',stop);btn.addEventListener('pointercancel',stop);
+  btn.addEventListener('contextmenu',e=>e.preventDefault())}
+holdBtn($('#pNext'),1,doNext);holdBtn($('#pPrev'),-1,doPrev);
 function ctxIds(ctx){if(ctx==='pl'){const p=S.playlists.find(x=>x.id===openPl);return p?p.tracks.filter(id=>S.tracks.find(t=>t.id===id)):[]}
   const q=$('#search').value.toLowerCase();return S.tracks.filter(t=>t.title.toLowerCase().includes(q)).map(t=>t.id)}
 document.addEventListener('click',e=>{const p=e.target.closest('[data-play]');if(p){const ids=ctxIds(p.dataset.ctx);playList(ids,Math.max(0,ids.indexOf(p.dataset.play)))}
