@@ -54,6 +54,8 @@ object Core {
             }
         }
         save()
+        checkCrashedAccel()
+        accelInfo = prefs.getString("accel_info", "") ?: ""
         Thread({ initYt() }, "yt-init").start()
         Thread({ worker() }, "worker").start()
         Thread({ prefetcher() }, "prefetch").start()
@@ -97,7 +99,7 @@ object Core {
     fun state(): String = synchronized(lock) {
         JSONObject().put("jobs", db.getJSONArray("jobs")).put("tracks", db.getJSONArray("tracks"))
             .put("playlists", db.getJSONArray("playlists")).put("settings", db.getJSONObject("settings"))
-            .put("music_dir", MUSIC_LABEL).put("yt_status", ytStatus).toString()
+            .put("music_dir", MUSIC_LABEL).put("yt_status", ytStatus).put("accel", accelInfo).toString()
     }
     fun newId() = UUID.randomUUID().toString().replace("-", "").take(10)
     private fun set(j: JSONObject, vararg kv: Pair<String, Any?>) = synchronized(lock) {
@@ -139,20 +141,81 @@ object Core {
     private var sep: Separator? = null
     private var sepQuality = ""
 
-    private fun separator(quality: String): Separator {
+    private fun modelFile(q: String): File {
+        val name = if (q == "beste") "Kim_Vocal_2.onnx" else "UVR_MDXNET_1_9703.onnx"
+        val f = File(ctx.filesDir, "models/$name")
+        if (!f.exists() || f.length() == 0L) {
+            f.parentFile!!.mkdirs()
+            val part = File(f.path + ".part")
+            ctx.assets.open("models/$name").use { inp -> part.outputStream().use { inp.copyTo(it) } }
+            part.renameTo(f)
+        }
+        return f
+    }
+
+    private val prefs get() = ctx.getSharedPreferences("ns", Context.MODE_PRIVATE)
+    private val threads get() = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+    @Volatile var accelInfo = ""
+
+    /** Hat ein Beschleuniger beim letzten Test die App abstürzen lassen? Dann nie wieder verwenden. */
+    private fun checkCrashedAccel() {
+        val trying = prefs.getString("accel_trying", null) ?: return
+        val bad = prefs.getStringSet("accel_bad", emptySet())!!.toMutableSet().apply { add(trying) }
+        prefs.edit().putStringSet("accel_bad", bad).remove("accel_trying").commit()
+    }
+
+    /** Einmalig messen, welcher Rechenweg auf diesem Handy am schnellsten ist (CPU, XNNPACK, Grafik/NPU). */
+    private fun pickAccel(q: String, mix: Stereo, job: JSONObject): String {
+        prefs.getString("accel_$q", null)?.let { return it }
+        set(job, "step" to "Teste Handy-Beschleunigung (einmalig)", "progress" to 0)
+        val f = modelFile(q).path
+        val bad = prefs.getStringSet("accel_bad", emptySet())!!
+        var refOut: FloatArray? = null; var input: FloatArray? = null
+        val times = LinkedHashMap<String, Long>()
+        val cands = listOf("cpu", "xnnpack", "nnapi").filter { it !in bad }
+        for ((k, c) in cands.withIndex()) {
+            prefs.edit().putString("accel_trying", c).commit()
+            try {
+                Separator(f, threads, c).use { s ->
+                    if (input == null) input = s.testInput(mix)
+                    s.infer(input!!) // Aufwärmen
+                    val t0 = System.nanoTime(); val out = s.infer(input!!); val dt = System.nanoTime() - t0
+                    if (refOut == null) refOut = out
+                    // Ergebnis muss dem CPU-Ergebnis entsprechen (manche Treiber rechnen falsch)
+                    var num = 0.0; var den = 1e-9
+                    for (i in out.indices step 7) { val d = out[i] - refOut!![i]; num += d * d; den += refOut!![i] * refOut!![i] }
+                    if (num / den < 0.01) times[c] = dt
+                }
+            } catch (e: Throwable) { Log.w(TAG, "accel $c", e) }
+            prefs.edit().remove("accel_trying").commit()
+            set(job, "progress" to ((k + 1) * 100 / cands.size))
+        }
+        val best = times.minByOrNull { it.value }?.key ?: "cpu"
+        val cpu = times["cpu"]
+        prefs.edit().putString("accel_$q", best).apply()
+        accelInfo = if (cpu != null && best != "cpu") "Beschleunigung: " + label(best) + " (" +
+            String.format("%.1f", cpu.toDouble() / times[best]!!) + "× schneller)" else "Beschleunigung: CPU"
+        prefs.edit().putString("accel_info", accelInfo).apply()
+        return best
+    }
+
+    fun label(a: String) = when (a) { "nnapi" -> "Grafik-/KI-Chip"; "xnnpack" -> "XNNPACK"; else -> "CPU" }
+
+    fun resetAccel() {
+        prefs.edit().remove("accel_schnell").remove("accel_beste").remove("accel_bad").remove("accel_info").apply()
+        accelInfo = ""; sep?.close(); sep = null
+    }
+
+    private fun separator(quality: String, mix: Stereo, job: JSONObject): Separator {
         val q = if (quality == "beste") "beste" else "schnell"
-        if (sep == null || sepQuality != q) {
+        val accel = pickAccel(q, mix, job)
+        val key = "$q/$accel"
+        if (sep == null || sepQuality != key) {
             sep?.close(); sep = null; System.gc()
-            val name = if (q == "beste") "Kim_Vocal_2.onnx" else "UVR_MDXNET_1_9703.onnx"
-            val f = File(ctx.filesDir, "models/$name")
-            if (!f.exists() || f.length() == 0L) {
-                f.parentFile!!.mkdirs()
-                val part = File(f.path + ".part")
-                ctx.assets.open("models/$name").use { inp -> part.outputStream().use { inp.copyTo(it) } }
-                part.renameTo(f)
+            sep = try { Separator(modelFile(q).path, threads, accel) } catch (e: Throwable) {
+                prefs.edit().putString("accel_$q", "cpu").apply(); Separator(modelFile(q).path, threads, "cpu")
             }
-            val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
-            sep = Separator(f.path, threads); sepQuality = q
+            sepQuality = key
         }
         return sep!!
     }
@@ -264,8 +327,14 @@ object Core {
         val mix = AudioIO.decode(src) { p -> set(j, "progress" to (p * 100).toInt()) }
         if (cancelled()) throw InterruptedException()
         set(j, "step" to "KI trennt Stimme", "progress" to 0)
-        var voc = separator(opts.optString("quality", "schnell"))
-            .vocals(mix, { p -> set(j, "progress" to (p * 100).toInt()) }, cancelled)
+        val separ = separator(opts.optString("quality", "schnell"), mix, j)
+        set(j, "step" to "KI trennt Stimme", "progress" to 0)
+        val t0 = System.currentTimeMillis()
+        if (separ.accel != "cpu") prefs.edit().putString("accel_trying", separ.accel).commit()
+        var voc = try {
+            separ.vocals(mix, { p -> set(j, "progress" to (p * 100).toInt()) }, cancelled)
+        } finally { prefs.edit().remove("accel_trying").commit() }
+        set(j, "ki_sec" to (System.currentTimeMillis() - t0) / 1000)
         var removed = 0.0
         if (opts.optBoolean("remove_pauses", true)) {
             set(j, "step" to "Entferne Pausen", "progress" to 100)

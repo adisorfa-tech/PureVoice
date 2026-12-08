@@ -186,7 +186,7 @@ function renderJobs(){
     const btn=j.status==='läuft'||j.status==='wartet'?`<button class="small ghost" data-jc="${j.id}">Stopp</button>`:
       (j.status==='fehler'||j.status==='abgebrochen')?`<button class="small ghost" data-jr="${j.id}">Nochmal</button><button class="small ghost" data-jx="${j.id}">✕</button>`:`<button class="small ghost" data-jx="${j.id}">✕</button>`;
     return `<div class="job"><div class="grow"><div class="title">${esc(j.title)}</div>
-      <div class="row" style="margin-top:3px"><span class="badge ${cls}">${esc(j.status)}</span><span class="mut">${esc(j.status==='läuft'?j.step+' · '+j.progress+'%':(j.status==='wartet'&&j.dl==='fertig')?'heruntergeladen ✓':(j.status==='wartet'&&j.dl==='läuft')?'lädt herunter…':'')}</span></div>
+      <div class="row" style="margin-top:3px"><span class="badge ${cls}">${esc(j.status)}</span><span class="mut">${esc(j.status==='läuft'?j.step+' · '+j.progress+'%':(j.status==='fertig'&&j.ki_sec)?'KI-Zeit '+fmtS(j.ki_sec)+' min':(j.status==='wartet'&&j.dl==='fertig')?'heruntergeladen ✓':(j.status==='wartet'&&j.dl==='läuft')?'lädt herunter…':'')}</span></div>
       ${j.status==='fehler'?`<div class="mut" style="color:var(--err);font-size:13px;margin-top:4px">${esc(j.error)}</div>`:''}
       ${j.status==='läuft'?`<div class="bar"><i style="width:${j.progress}%"></i></div>`:''}</div><div style="display:flex;flex-direction:column;gap:6px">${btn}</div></div>`}).join('');
 }
@@ -329,9 +329,12 @@ window.goBack=()=>{if($('#trimSheet').classList.contains('open')){closeTrim();re
   if(openPl){openPl=null;renderPls();return true}
   const neu=document.querySelector('nav button[data-tab=neu]');if(!neu.classList.contains('on')){neu.click();return true}return false};
 if(NATIVE){const u=document.createElement('div');u.className='row';u.style.margin='14px 4px';
-  u.innerHTML='<span class="mut grow" id="ytst"></span><button class="small ghost" id="ytupd">Downloader aktualisieren</button>';
+  u.style.flexWrap='wrap';
+  u.innerHTML='<span class="mut grow" id="ytst"></span><button class="small ghost" id="ytupd">Downloader aktualisieren</button>'+
+    '<div class="row" style="width:100%;margin-top:6px"><span class="mut grow" id="accst"></span><button class="small ghost" id="accrst">Beschleunigung neu testen</button></div>';
   $('#tab-neu').appendChild(u);$('#ytupd').onclick=async()=>{toast('Aktualisiere …');const r=await api('/api/update',{});toast(r.message)};
-  setInterval(()=>{$('#ytst').textContent=S.yt_status||''},1500)}
+  $('#accrst').onclick=async()=>{await api('/api/accel/reset',{});toast('Wird beim nächsten Lied neu gemessen')};
+  setInterval(()=>{$('#ytst').textContent=S.yt_status||'';$('#accst').textContent=S.accel||'Beschleunigung: wird beim ersten Lied gemessen'},1500)}
 if('serviceWorker' in navigator&&!NATIVE)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
 </body>

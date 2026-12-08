@@ -93,6 +93,7 @@ class Server(port: Int) : NanoHTTPD("127.0.0.1", port) {
                 }
                 Core.save(); return ok()
             }
+            "/api/accel/reset" -> { Core.resetAccel(); return ok() }
             "/api/update" -> return json(JSONObject().put("message", Core.updateYt()).toString())
             "/api/playlists" -> {
                 val b = jbody(s)

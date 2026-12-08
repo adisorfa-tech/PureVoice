@@ -12,7 +12,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** KI-Trennung Stimme/Musik mit MDX-Net-Modellen (ONNX). */
-class Separator(modelPath: String, threads: Int) : AutoCloseable {
+class Separator(modelPath: String, threads: Int, val accel: String = "cpu") : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession
     private val inputName: String
@@ -27,8 +27,19 @@ class Separator(modelPath: String, threads: Int) : AutoCloseable {
 
     init {
         val opts = OrtSession.SessionOptions()
-        opts.setIntraOpNumThreads(threads)
         opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        try { opts.setSymbolicDimensionValue("batch_size", 1) } catch (_: Throwable) { }
+        when (accel) {
+            "xnnpack" -> {
+                opts.setIntraOpNumThreads(1)
+                opts.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
+            }
+            "nnapi" -> {
+                opts.setIntraOpNumThreads(threads)
+                opts.addNnapi(java.util.EnumSet.of(ai.onnxruntime.providers.NNAPIFlags.USE_FP16))
+            }
+            else -> opts.setIntraOpNumThreads(threads)
+        }
         session = env.createSession(modelPath, opts)
         inputName = session.inputNames.first()
         val shape = (session.inputInfo[inputName]!!.info as ai.onnxruntime.TensorInfo).shape
@@ -58,15 +69,7 @@ class Separator(modelPath: String, threads: Int) : AutoCloseable {
             if (cancelled()) throw InterruptedException()
             val off = step * gen
             stft(p, off, input)
-            val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), longArrayOf(1, 4, dimF.toLong(), dimT.toLong()))
-            val pred: FloatArray
-            tensor.use {
-                session.run(mapOf(inputName to it)).use { res ->
-                    val t = res[0] as OnnxTensor
-                    val fb = t.floatBuffer
-                    pred = FloatArray(fb.remaining()); fb.get(pred)
-                }
-            }
+            val pred = infer(input)
             val y = istft(pred) // [2][chunk]
             for (i in trim until chunk - trim) {
                 val o = off + i - trim
@@ -75,6 +78,25 @@ class Separator(modelPath: String, threads: Int) : AutoCloseable {
             progress((step + 1).toFloat() / steps)
         }
         return Stereo(outL, outR)
+    }
+
+    /** Erster Abschnitt als Modelleingang (für den Geschwindigkeitstest). */
+    fun testInput(mix: Stereo): FloatArray {
+        val trim = nFft / 2
+        val p = arrayOf(FloatArray(chunk), FloatArray(chunk))
+        var peak = 1e-6f
+        for (i in 0 until minOf(mix.size, chunk - trim)) peak = max(peak, max(abs(mix.l[i]), abs(mix.r[i])))
+        for (i in 0 until minOf(mix.size, chunk - trim)) { p[0][trim + i] = mix.l[i] / peak; p[1][trim + i] = mix.r[i] / peak }
+        val input = FloatArray(4 * dimF * dimT); stft(p, 0, input); return input
+    }
+
+    fun infer(input: FloatArray): FloatArray {
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(input), longArrayOf(1, 4, dimF.toLong(), dimT.toLong())).use {
+            session.run(mapOf(inputName to it)).use { res ->
+                val fb = (res[0] as OnnxTensor).floatBuffer
+                return FloatArray(fb.remaining()).also { a -> fb.get(a) }
+            }
+        }
     }
 
     private fun reflect(i: Int, len: Int): Int {
