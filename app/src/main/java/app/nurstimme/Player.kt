@@ -27,6 +27,7 @@ object Player {
     private var mp: MediaPlayer? = null
     var session: MediaSession? = null; private set
     private var focus: AudioFocusRequest? = null
+    private var pausedByFocus = false
 
     fun currentId(): String? = queue.getOrNull(index)
     private fun track() = currentId()?.let { Core.find("tracks", it) }
@@ -79,7 +80,13 @@ object Player {
         val req = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
             .setOnAudioFocusChangeListener { ch ->
-                if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause()
+                try {
+                    when (ch) {
+                        AudioManager.AUDIOFOCUS_LOSS -> { pausedByFocus = false; pause() }
+                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { if (playing) { pause(); pausedByFocus = true } }
+                        AudioManager.AUDIOFOCUS_GAIN -> if (pausedByFocus) { pausedByFocus = false; resume() } // z. B. nach Anruf weiterspielen
+                    }
+                } catch (_: Throwable) { }
             }.build().also { focus = it }
         return am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
@@ -93,6 +100,7 @@ object Player {
     fun skip(deltaMs: Long) { val m = mp ?: return; seek(m.currentPosition + deltaMs) }
     fun stop() {
         mp?.release(); mp = null; queue = emptyList(); update()
+        PlayerService.instance?.let { try { it.stopForeground(Service.STOP_FOREGROUND_REMOVE) } catch (_: Throwable) { } }
         Core.ctx.stopService(Intent(Core.ctx, PlayerService::class.java))
     }
     val playing get() = mp?.isPlaying == true
@@ -114,11 +122,15 @@ object Player {
             .addCustomAction(PlaybackState.CustomAction.Builder("ff10", "5 s vor", R.drawable.ic_ff10).build())
             .setState(st, (mp?.currentPosition ?: 0).toLong(), 1f).build())
         if (mp != null) {
-            val i = Intent(Core.ctx, PlayerService::class.java)
-            try {
-                if (Build.VERSION.SDK_INT >= 26) Core.ctx.startForegroundService(i) else Core.ctx.startService(i)
-            } catch (_: Throwable) { }
-            PlayerService.instance?.refresh()
+            val svc = PlayerService.instance
+            if (svc != null) svc.refresh()
+            else if (playing) {
+                // Dienst nur beim Starten der Wiedergabe anlegen (das erlaubt Android immer)
+                val i = Intent(Core.ctx, PlayerService::class.java)
+                try {
+                    if (Build.VERSION.SDK_INT >= 26) Core.ctx.startForegroundService(i) else Core.ctx.startService(i)
+                } catch (_: Throwable) { }
+            }
         }
     }
 }
@@ -135,10 +147,14 @@ class PlayerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            "toggle" -> Player.toggle(); "next" -> Player.next(); "prev" -> Player.prev(); "stop" -> Player.stop()
-            "rew10" -> Player.skip(-5_000); "ff10" -> Player.skip(5_000)
-        }
+        // Nach startForegroundService muss startForeground sofort kommen
+        refresh(force = true)
+        try {
+            when (intent?.action) {
+                "toggle" -> Player.toggle(); "next" -> Player.next(); "prev" -> Player.prev(); "stop" -> Player.stop()
+                "rew10" -> Player.skip(-5_000); "ff10" -> Player.skip(5_000)
+            }
+        } catch (_: Throwable) { }
         refresh()
         return START_NOT_STICKY
     }
@@ -149,7 +165,7 @@ class PlayerService : Service() {
         return Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, icon), title, pi).build()
     }
 
-    fun refresh() {
+    fun refresh(force: Boolean = false) {
         val t = Player.currentId()?.let { Core.find("tracks", it) }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -170,9 +186,18 @@ class PlayerService : Service() {
             .setStyle(Notification.MediaStyle().setMediaSession(Player.session?.sessionToken).setShowActionsInCompactView(0, 2, 4))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        else startForeground(ID, n)
-        if (!Player.playing) stopForeground(STOP_FOREGROUND_DETACH)
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Player.playing || force) {
+            // Vordergrund nur, wenn erlaubt – sonst nur Benachrichtigung aktualisieren (kein Absturz)
+            try {
+                if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                else startForeground(ID, n)
+            } catch (_: Throwable) { try { nm.notify(ID, n) } catch (_: Throwable) { } }
+        }
+        if (!Player.playing) {
+            try { stopForeground(STOP_FOREGROUND_DETACH) } catch (_: Throwable) { }
+            try { nm.notify(ID, n) } catch (_: Throwable) { }
+        }
     }
 
     override fun onDestroy() { instance = null; super.onDestroy() }
